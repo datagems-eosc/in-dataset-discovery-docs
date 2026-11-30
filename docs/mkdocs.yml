@@ -49,6 +49,7 @@ plugins:
       use_pymdownx: true
 
 markdown_extensions:
+  - attr_list
   - pymdownx.details
   - pymdownx.superfences
   - pymdownx.tabbed:
