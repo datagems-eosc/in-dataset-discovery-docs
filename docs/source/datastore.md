@@ -20,7 +20,7 @@ Generated SQL is executed on PostgreSQL through `psycopg2`.
 - **`GET /explore`:** Uses the service ERA5-Land settings: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME_ERA5LAND`, and `DB_SCHEMA_ERA5LAND`.
 - **`POST /text2sql4ap` and `POST /explore4ap`:** These take an analytical pattern graph. Host, port, and database name come from the connection node's `contentUrl`. Username and password are `DB_USER` and `DB_PASSWORD`. The schema is `public`.
 
-For the `era5land` database, the table allowlist is `landcover_upscaled`, `landcover_type`, and `meteo_*`. `meteo_ssrd.ssrd` is stored as J/m².
+For the `era5land` database, the table allowlist keeps `landcover_upscaled`, `landcover_type`, and `meteo_*`, excludes the fine tables `meteo_elevation` and `meteo_population`, and includes relations whose names end in `grid_view`. Schema listing reads tables, views, and materialized views. Elevation is `meteo_elevation_grid_view` (`min_elevation`, `max_elevation`, `mean_elevation`, `median_elevation`, metres; an altitude threshold uses `mean_elevation`). Population is `meteo_population_grid_view.size` (persons). Both use `numeric(4,1)` coordinates. A meteorology fact coordinate is `real`, so a join rounds only that side: `ROUND(CAST(fact.latitude AS DECIMAL), 1) = view.latitude`, and the same for longitude. `meteo_ssrd.ssrd` is stored as J/m². `meteo_tp.tp` is metres of water; a millimetre total is `SUM(tp) * 1000`. Temperature is Kelvin.
 
 ### Wikidata
 

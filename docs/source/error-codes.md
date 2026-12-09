@@ -1,15 +1,58 @@
 # Status & Error Codes
 
-The API uses standard HTTP status codes to indicate the success or failure of a request.
+A successful call is HTTP 200. `POST /text2sql`, `GET /explore`, `POST /text2sql4ap`, and `POST /explore4ap` can also return HTTP 200 with `"status": "error"` in the body. That soft failure means the call was accepted, but SQL generation or execution did not succeed. The log event is `text2sql_soft_failed` or `meteo_agent_soft_failed`. That body is not an error object.
 
-| Status Code | Meaning | Description |
+Every response with an HTTP 4XX or 5XX status has a JSON body (`Content-Type: application/json`) in the platform error format. The HTTP status remains the primary signal. The object identifies this service and a stable code.
+
+```json
+{
+  "source": "in-dataset-discovery",
+  "code": "QUESTION_UNANSWERABLE",
+  "visibility": "user",
+  "message": "The question cannot be answered from this dataset.",
+  "correlationId": "4f0c2a9e-1b2c-4d5e-8f01-223344556677"
+}
+```
+
+| Field | Required | Meaning |
 | :--- | :--- | :--- |
-| `200 OK` | Success | The request was successful. `POST /text2sql`, `GET /explore`, and the analytical-pattern endpoints can also return `200` with `"status": "error"` in the body. This soft failure means the call was accepted, but SQL generation or execution did not succeed. The log event is `text2sql_soft_failed` or `meteo_agent_soft_failed`. |
-| `400 Bad Request` | Validation Error | The request body is malformed or contains invalid data. The response body will contain details about the validation error. |
-| `401 Unauthorized` | Authentication Error | The request lacks a valid JWT, the token is expired, or its signature is invalid. |
-| `403 Forbidden` | Authorization Error | The user is authenticated but does not have the required role (`user` or `dg_user`) to perform the action. |
-| `404 Not Found` | Place Not Found | `GET /text2geo`, and the text2geo step of explore, found no matching place. If LLM authentication fails, the client can receive the same "No place name found" message. The log event is `geospatial_place_name_extraction_failed`. |
-| `422 Unprocessable Entity` | Validation Error | The request is well-formed but missing required fields, or an analytical pattern graph is invalid (missing the natural language operator, the relational-database node, the upstream dataset, or the database connection node `contentUrl`). |
-| `424 Failed Dependency` | Downstream Service Error | A required dependency failed. For `POST /text2sql4ap` and `POST /explore4ap` this includes DMM schema fetch failures and PostgreSQL connection failures (`DB_USER` / `DB_PASSWORD` against the host in `contentUrl`). |
-| `500 Internal Server Error` | Unexpected Error | An unexpected error occurred on the server while processing the request. This may occur due to agent failures, LLM errors, or other internal issues. |
-| `503 Service Unavailable` | Dependency Unavailable | Wikidata or Overpass could not be reached during `GET /text2geo` or explore. The same status is used when a core component is not ready. |
+| `source` | yes | Always `in-dataset-discovery`. |
+| `code` | yes | Stable code, unique in this service. Callers may branch on it. |
+| `visibility` | yes | `user`: the UI may show `message` as written. `system`: the UI shows a generic message and the `correlationId`. |
+| `message` | yes | Short English description. |
+| `context` | no | Structured details, such as `errors` for a rejected field or `datasetId` for a missing dataset. |
+| `correlationId` | recommended | Value of the request header `x-tracking-correlation`. The same value is written on the log events for the request. |
+| `causes` | when a called service failed | Errors received from that service, closest first. The last entry is the initial cause. |
+
+`visibility: user` is used only for a message written for an end user. Configuration, exception text, and dependency diagnostics stay `system`.
+
+No error body contains a stack trace, raw exception text, a connection string, an internal host or URL, a credential or token, a SQL statement, or a file path. Those details are logged under `correlationId`.
+
+A called service that fails produces HTTP 424 `FAILED_DEPENDENCY`. `causes` starts with that service's error object, with `statusCode` added and without its own `causes`, and then continues with those `causes` unchanged. A body that is not an error object is not copied. The cause is then `code: UPSTREAM_ERROR`, `visibility: system`, and the source name and HTTP status that this service did observe.
+
+Request-schema validation is HTTP 422 `VALIDATION_ERROR`. Field problems are in `context.errors` as `{ "field", "message" }`. The submitted value is not repeated.
+
+A question that does not name a place, or that the dataset cannot answer, is HTTP 400 `QUESTION_UNANSWERABLE`. If the language-model call fails while extracting the place, the log event is `geospatial_place_name_extraction_failed` and the client still receives that code. If Wikidata, Overpass, or the language-model endpoint cannot be reached, the response is HTTP 503 `UPSTREAM_UNAVAILABLE`.
+
+## Codes
+
+| Code | HTTP status | Visibility | Meaning | What the caller can do |
+| :--- | :--- | :--- | :--- | :--- |
+| `QUESTION_UNANSWERABLE` | 400 | user | The question cannot be grounded in the dataset. | Ask a question the dataset can answer. |
+| `VALIDATION_ERROR` | 400 or 422 | user | The request is not valid. HTTP 422 is a schema failure and lists fields in `context.errors`. HTTP 400 is a check after parsing, and `message` states the problem. | Correct the request and send it again. |
+| `BAD_REQUEST` | 400 | user | HTTP 400 whose detail cannot be shown. | Correct the request. The log for `correlationId` has the detail. |
+| `UNAUTHENTICATED` | 401 | user | The bearer token is missing or was rejected. | Send a token issued for this service. |
+| `FORBIDDEN` | 403 | user | The token has none of the realm roles in `USER_ROLES`. When that setting is unset, the accepted roles are `user` and `dg_user`. | Call with an account that holds one of those roles. |
+| `NOT_FOUND` | 404 | user | No route matches the path. | Use a path from the API reference. |
+| `METHOD_NOT_ALLOWED` | 405 | user | The method is not accepted on this path. | Use the method documented for the route. |
+| `PAYLOAD_TOO_LARGE` | 413 | user | The body exceeds the server limit. | Send a smaller body. |
+| `DATASET_NOT_FOUND` | 422 | user | The dataset id or database node id does not resolve. `context.datasetId` is that id. | Check the identifiers on the analytical pattern graph. |
+| `DATASET_ERROR` | 422 | system | The dataset could not be loaded, for example because the graph or the connection node is incomplete. The reason is only in the log. | Report `correlationId`. |
+| `FAILED_DEPENDENCY` | 424 | user | MoMa, DMM, the OIDC provider, or the dataset database failed. `causes` holds the chain. | Read the last cause. Report `correlationId` when that cause is `system`. |
+| `UPSTREAM_ERROR` | — | system | Placed on a `causes` entry when the called service did not return an error object. The HTTP status of this response is 424. | Report `correlationId`. |
+| `INTERNAL_ERROR` | 500 | system | An unexpected failure, including an exception that escaped a route. | Report `correlationId`. |
+| `BAD_GATEWAY` | 502 | system | A called service returned a response this service cannot use. | Report `correlationId`. |
+| `UPSTREAM_UNAVAILABLE` | 503 | user | Wikidata, Overpass, or the language-model endpoint could not be reached. | Retry later. |
+| `SERVICE_UNAVAILABLE` | 503 | system | HTTP 503 raised outside the query path above. | Report `correlationId`. |
+| `GATEWAY_TIMEOUT` | 504 | system | A called service did not answer in time. | Retry later, and report `correlationId` if it persists. |
+| `HTTP_ERROR` | other 4XX | user | A client status that has no dedicated code. | Use the HTTP status and `message`. |

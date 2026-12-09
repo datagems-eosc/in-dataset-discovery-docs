@@ -1496,6 +1496,51 @@
         "title": "OutputParams",
         "type": "object"
       },
+      "PlatformErrorResponse": {
+        "properties": {
+          "causes": {
+            "items": {
+              "type": "object"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "code": {
+            "example": "VALIDATION_ERROR",
+            "type": "string"
+          },
+          "context": {
+            "nullable": true,
+            "type": "object"
+          },
+          "correlationId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "source": {
+            "example": "in-dataset-discovery",
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "user",
+              "system"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "code",
+          "visibility",
+          "message"
+        ],
+        "title": "PlatformErrorResponse",
+        "type": "object"
+      },
       "Point": {
         "example": {
           "lat": "47.4",
@@ -2222,71 +2267,6 @@
         "title": "ValidationError",
         "type": "object"
       },
-      "ValidationErrorDetail": {
-        "example": {
-          "Key": "question",
-          "Value": [
-            "Field required"
-          ]
-        },
-        "properties": {
-          "Key": {
-            "title": "Key",
-            "type": "string"
-          },
-          "Value": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Value",
-            "type": "array"
-          }
-        },
-        "required": [
-          "Key",
-          "Value"
-        ],
-        "title": "ValidationErrorDetail",
-        "type": "object"
-      },
-      "ValidationErrorResponse": {
-        "example": {
-          "code": 102,
-          "error": "validation error",
-          "message": [
-            {
-              "Key": "question",
-              "Value": [
-                "Field required"
-              ]
-            }
-          ]
-        },
-        "properties": {
-          "code": {
-            "title": "Code",
-            "type": "integer"
-          },
-          "error": {
-            "title": "Error",
-            "type": "string"
-          },
-          "message": {
-            "items": {
-              "$ref": "#/components/schemas/ValidationErrorDetail"
-            },
-            "title": "Message",
-            "type": "array"
-          }
-        },
-        "required": [
-          "code",
-          "error",
-          "message"
-        ],
-        "title": "ValidationErrorResponse",
-        "type": "object"
-      },
       "WikiProperties": {
         "example": {
           "aliases": "City of Zurich, ZH, Stadt Z\u00fcrich, Zurich, Switzerland, Z\u00fcrich",
@@ -2422,7 +2402,7 @@
   "info": {
     "description": "A collection of APIs for DataGEMs WP3",
     "title": "DataGEMs WP3 Demo API",
-    "version": "0.4.0"
+    "version": "1.8.9"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2474,19 +2454,22 @@
             "content": {
               "application/json": {
                 "example": {
-                  "code": 102,
-                  "error": "validation error",
-                  "message": [
-                    {
-                      "Key": "question",
-                      "Value": [
-                        "Field required"
-                      ]
-                    }
-                  ]
+                  "code": "VALIDATION_ERROR",
+                  "context": {
+                    "errors": [
+                      {
+                        "field": "question",
+                        "message": "Field required"
+                      }
+                    ]
+                  },
+                  "correlationId": "4f0c2a9e-1b2c-4d5e-8f01-223344556677",
+                  "message": "The request is not valid.",
+                  "source": "in-dataset-discovery",
+                  "visibility": "user"
                 },
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                  "$ref": "#/components/schemas/PlatformErrorResponse"
                 }
               }
             },
@@ -2534,19 +2517,22 @@
             "content": {
               "application/json": {
                 "example": {
-                  "code": 102,
-                  "error": "validation error",
-                  "message": [
-                    {
-                      "Key": "question",
-                      "Value": [
-                        "Field required"
-                      ]
-                    }
-                  ]
+                  "code": "VALIDATION_ERROR",
+                  "context": {
+                    "errors": [
+                      {
+                        "field": "question",
+                        "message": "Field required"
+                      }
+                    ]
+                  },
+                  "correlationId": "4f0c2a9e-1b2c-4d5e-8f01-223344556677",
+                  "message": "The request is not valid.",
+                  "source": "in-dataset-discovery",
+                  "visibility": "user"
                 },
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                  "$ref": "#/components/schemas/PlatformErrorResponse"
                 }
               }
             },
@@ -2642,19 +2628,22 @@
             "content": {
               "application/json": {
                 "example": {
-                  "code": 102,
-                  "error": "validation error",
-                  "message": [
-                    {
-                      "Key": "question",
-                      "Value": [
-                        "Field required"
-                      ]
-                    }
-                  ]
+                  "code": "VALIDATION_ERROR",
+                  "context": {
+                    "errors": [
+                      {
+                        "field": "question",
+                        "message": "Field required"
+                      }
+                    ]
+                  },
+                  "correlationId": "4f0c2a9e-1b2c-4d5e-8f01-223344556677",
+                  "message": "The request is not valid.",
+                  "source": "in-dataset-discovery",
+                  "visibility": "user"
                 },
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                  "$ref": "#/components/schemas/PlatformErrorResponse"
                 }
               }
             },
@@ -2720,25 +2709,26 @@
             "content": {
               "application/json": {
                 "example": {
-                  "code": 102,
-                  "error": "validation error",
-                  "message": [
-                    {
-                      "Key": "candidates",
-                      "Value": [
-                        "Field required"
-                      ]
-                    },
-                    {
-                      "Key": "file",
-                      "Value": [
-                        "Either 'file' (PDF) or 'text' must be provided."
-                      ]
-                    }
-                  ]
+                  "code": "VALIDATION_ERROR",
+                  "context": {
+                    "errors": [
+                      {
+                        "field": "candidates",
+                        "message": "Field required"
+                      },
+                      {
+                        "field": "file",
+                        "message": "Either 'file' (PDF) or 'text' must be provided."
+                      }
+                    ]
+                  },
+                  "correlationId": "4f0c2a9e-1b2c-4d5e-8f01-223344556677",
+                  "message": "The request is not valid.",
+                  "source": "in-dataset-discovery",
+                  "visibility": "user"
                 },
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                  "$ref": "#/components/schemas/PlatformErrorResponse"
                 }
               }
             },
@@ -2785,25 +2775,26 @@
             "content": {
               "application/json": {
                 "example": {
-                  "code": 102,
-                  "error": "validation error",
-                  "message": [
-                    {
-                      "Key": "question",
-                      "Value": [
-                        "Field required"
-                      ]
-                    },
-                    {
-                      "Key": "rag_output.results",
-                      "Value": [
-                        "Field required"
-                      ]
-                    }
-                  ]
+                  "code": "VALIDATION_ERROR",
+                  "context": {
+                    "errors": [
+                      {
+                        "field": "question",
+                        "message": "Field required"
+                      },
+                      {
+                        "field": "rag_output.results",
+                        "message": "Field required"
+                      }
+                    ]
+                  },
+                  "correlationId": "4f0c2a9e-1b2c-4d5e-8f01-223344556677",
+                  "message": "The request is not valid.",
+                  "source": "in-dataset-discovery",
+                  "visibility": "user"
                 },
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                  "$ref": "#/components/schemas/PlatformErrorResponse"
                 }
               }
             },
@@ -2850,25 +2841,26 @@
             "content": {
               "application/json": {
                 "example": {
-                  "code": 102,
-                  "error": "validation error",
-                  "message": [
-                    {
-                      "Key": "question",
-                      "Value": [
-                        "Field required"
-                      ]
-                    },
-                    {
-                      "Key": "answer",
-                      "Value": [
-                        "Field required"
-                      ]
-                    }
-                  ]
+                  "code": "VALIDATION_ERROR",
+                  "context": {
+                    "errors": [
+                      {
+                        "field": "question",
+                        "message": "Field required"
+                      },
+                      {
+                        "field": "answer",
+                        "message": "Field required"
+                      }
+                    ]
+                  },
+                  "correlationId": "4f0c2a9e-1b2c-4d5e-8f01-223344556677",
+                  "message": "The request is not valid.",
+                  "source": "in-dataset-discovery",
+                  "visibility": "user"
                 },
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                  "$ref": "#/components/schemas/PlatformErrorResponse"
                 }
               }
             },
@@ -2916,19 +2908,22 @@
             "content": {
               "application/json": {
                 "example": {
-                  "code": 102,
-                  "error": "validation error",
-                  "message": [
-                    {
-                      "Key": "question",
-                      "Value": [
-                        "Field required"
-                      ]
-                    }
-                  ]
+                  "code": "VALIDATION_ERROR",
+                  "context": {
+                    "errors": [
+                      {
+                        "field": "question",
+                        "message": "Field required"
+                      }
+                    ]
+                  },
+                  "correlationId": "4f0c2a9e-1b2c-4d5e-8f01-223344556677",
+                  "message": "The request is not valid.",
+                  "source": "in-dataset-discovery",
+                  "visibility": "user"
                 },
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                  "$ref": "#/components/schemas/PlatformErrorResponse"
                 }
               }
             },
@@ -2975,25 +2970,26 @@
             "content": {
               "application/json": {
                 "example": {
-                  "code": 102,
-                  "error": "validation error",
-                  "message": [
-                    {
-                      "Key": "question",
-                      "Value": [
-                        "Field required"
-                      ]
-                    },
-                    {
-                      "Key": "parameters.results.points",
-                      "Value": [
-                        "Field required"
-                      ]
-                    }
-                  ]
+                  "code": "VALIDATION_ERROR",
+                  "context": {
+                    "errors": [
+                      {
+                        "field": "question",
+                        "message": "Field required"
+                      },
+                      {
+                        "field": "parameters.results.points",
+                        "message": "Field required"
+                      }
+                    ]
+                  },
+                  "correlationId": "4f0c2a9e-1b2c-4d5e-8f01-223344556677",
+                  "message": "The request is not valid.",
+                  "source": "in-dataset-discovery",
+                  "visibility": "user"
                 },
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                  "$ref": "#/components/schemas/PlatformErrorResponse"
                 }
               }
             },
@@ -3089,25 +3085,26 @@
             "content": {
               "application/json": {
                 "example": {
-                  "code": 102,
-                  "error": "validation error",
-                  "message": [
-                    {
-                      "Key": "question",
-                      "Value": [
-                        "Field required"
-                      ]
-                    },
-                    {
-                      "Key": "rag_output.results",
-                      "Value": [
-                        "Field required"
-                      ]
-                    }
-                  ]
+                  "code": "VALIDATION_ERROR",
+                  "context": {
+                    "errors": [
+                      {
+                        "field": "question",
+                        "message": "Field required"
+                      },
+                      {
+                        "field": "rag_output.results",
+                        "message": "Field required"
+                      }
+                    ]
+                  },
+                  "correlationId": "4f0c2a9e-1b2c-4d5e-8f01-223344556677",
+                  "message": "The request is not valid.",
+                  "source": "in-dataset-discovery",
+                  "visibility": "user"
                 },
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                  "$ref": "#/components/schemas/PlatformErrorResponse"
                 }
               }
             },
