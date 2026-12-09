@@ -135,7 +135,7 @@ try:
     return MyQueryResponse(answer=result, metadata={})
 except Exception as e:
     logger.error("query_failed", error=str(e))
-    raise HTTPException(status_code=500, detail=str(e))
+    raise
 ```
 
 ### Adding a New Agent

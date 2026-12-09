@@ -81,7 +81,7 @@ Performs geospatial queries using natural language to find locations, generate O
 
 #### Implementation
 
-`results.points` entries are `{ "lon", "lat" }` strings, and `results.center` is `[lat, lon]`. A missing place returns `404`. If Wikidata or Overpass cannot be reached, the response is `503`. Other failures return `500`. When LLM authentication fails, the client message can be "No place name found"; the log event is `geospatial_place_name_extraction_failed`. `GET /explore` and `POST /explore4ap` call this same step before text-to-SQL.
+`results.points` entries are `{ "lon", "lat" }` strings, and `results.center` is `[lat, lon]`. A question that does not name a place is HTTP 400 `QUESTION_UNANSWERABLE`. If Wikidata, Overpass, or the language-model endpoint cannot be reached, the response is HTTP 503 `UPSTREAM_UNAVAILABLE`. An unexpected failure is HTTP 500 `INTERNAL_ERROR`. When the language-model call fails during place extraction, the log event is `geospatial_place_name_extraction_failed` and the client still receives `QUESTION_UNANSWERABLE`. `GET /explore` and `POST /explore4ap` call this same step before text-to-SQL. Error bodies are described under [Status & Error Codes](./error-codes.md).
 
 ### Text-to-SQL Query
 <p id="text-to-sql-query"></p>
@@ -190,7 +190,11 @@ The response keys above are unchanged. The default generator is DAIL-SQL (`TEXT2
 
 Coordinate pairs in `results.points` accept either order. When both values are within ±90, the larger magnitude is latitude, so `[8.5, 47.5]` and `[47.5, 8.5]` both resolve.
 
-When `db_database` is `era5land`, generation uses `METEO_DDL`, `UNIT_CONTRACTS` (`meteo_ssrd.ssrd` is stored as J/m²), hints, the constraint validator, and a query rewrite. The table allowlist is `landcover_upscaled`, `landcover_type`, and `meteo_*`. Other databases use the live schema only. Few-shot text is taken from in-cluster Qdrant only when `RETRIEVAL_ENABLED` is on, the database is `era5land`, and retrieval returns text.
+When `db_database` is `era5land`, generation uses `METEO_DDL`, `UNIT_CONTRACTS`, hints, the constraint validator, and a query rewrite. The table allowlist keeps `landcover_upscaled`, `landcover_type`, and `meteo_*`, excludes the fine tables `meteo_elevation` and `meteo_population`, and includes relations whose names end in `grid_view`. Schema listing reads tables, views, and materialized views. Other databases use the live schema only.
+
+Elevation is `meteo_elevation_grid_view`: `min_elevation`, `max_elevation`, `mean_elevation`, and `median_elevation`, in metres. An altitude threshold uses `mean_elevation`. Population is `meteo_population_grid_view.size`, in persons, already summed to the cell. Both relations use `numeric(4,1)` coordinates on the 0.1 degree grid. A meteorology fact coordinate is `real`, so a join rounds only that side: `ROUND(CAST(fact.latitude AS DECIMAL), 1) = view.latitude`, and the same for longitude. `meteo_ssrd.ssrd` is stored as J/m². `meteo_tp.tp` is metres of water; a millimetre total is `SUM(tp) * 1000`. Temperature is Kelvin; a Celsius mean is `HAVING AVG(column) - 273.15` after grouping by latitude and longitude. A population total that depends on a weather condition sums `size` only after the weather rows are one row per cell. A share is a ratio from 0 to 1. The dominant land-cover class of a cell is `landcover_upscaled.ranks[1][1]`.
+
+Few-shot text is taken from in-cluster Qdrant only when `RETRIEVAL_ENABLED` is on, the database is `era5land`, and retrieval returns text. Few-shot SQL that read `meteo_elevation` now reads `meteo_elevation_grid_view`.
 
 The query rewrite runs after SQL generation, and only for ERA5-Land. A coordinate predicate of the form `ROUND(CAST(latitude ...), 1), ROUND(CAST(longitude ...), 1) IN ((...), ...)` with 20 or more pairs is rewritten to `IN (SELECT rlat, rlon FROM (VALUES ...) AS _geo_pts(rlat, rlon))`. The coordinates are unchanged. PostgreSQL executes this `VALUES` join much faster, and its query optimizer does not apply the rewrite on its own. Lists with fewer than 20 pairs are left unchanged.
 
@@ -216,7 +220,7 @@ Runs text2geo and then text-to-SQL for one natural-language question.
 
 The meteo text-to-SQL agent (`meteo_agent`) calls text2geo and then text-to-SQL. It uses the service ERA5-Land connection (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME_ERA5LAND`, `DB_SCHEMA_ERA5LAND`). The caller does not send `db_info`. On the default DAIL-SQL path, `sql_pattern`, `input_params`, and `output_params` are null. `inference_time_s` is total pipeline time minus database time.
 
-A soft failure still returns HTTP `200`. The body has `"status": "error"` when SQL generation fails, or `sql_results.status` of `"error"` when execution fails. The request was accepted, but the SQL step did not succeed. `/explore` logs `meteo_agent_soft_failed`. `/text2sql` logs `text2sql_soft_failed`. An unexpected exception is HTTP `500`.
+A soft failure still returns HTTP `200`. The body has `"status": "error"` when SQL generation fails, or `sql_results.status` of `"error"` when execution fails. The request was accepted, but the SQL step did not succeed. `/explore` logs `meteo_agent_soft_failed`. `/text2sql` logs `text2sql_soft_failed`. A question the dataset cannot answer is HTTP 400 `QUESTION_UNANSWERABLE`. An unexpected exception is HTTP 500 `INTERNAL_ERROR`.
 
 ### Text-to-SQL for an analytical pattern
 <p id="text2sql4ap"></p>
@@ -257,7 +261,7 @@ The graph must include a natural language operator (`NLQ_Operator`), a relationa
 
 #### Implementation
 
-The question is read from the natural language operator. Host, port, and database name come from the database connection node's `contentUrl`. Username and password are the service `DB_USER` and `DB_PASSWORD` (schema `public`). Generation is the same text-to-SQL path as `POST /text2sql`, with no caller-supplied points. On the default DAIL-SQL path, `sql_pattern`, `input_params`, and `output_params` are null. Prepared SQL is written onto the SQL operator, and dataset-table nodes are added for referenced tables. An invalid graph returns `422`. DMM or database connection failures return `424`.
+The question is read from the natural language operator. Host, port, and database name come from the database connection node's `contentUrl`. Username and password are the service `DB_USER` and `DB_PASSWORD` (schema `public`). Generation is the same text-to-SQL path as `POST /text2sql`, with no caller-supplied points. On the default DAIL-SQL path, `sql_pattern`, `input_params`, and `output_params` are null. Prepared SQL is written onto the SQL operator, and dataset-table nodes are added for referenced tables. An unresolved dataset or database node is HTTP 422 `DATASET_NOT_FOUND`. Another failure while loading the graph is HTTP 422 `DATASET_ERROR`. A failure of DMM, MoMa, or the dataset database is HTTP 424 `FAILED_DEPENDENCY`.
 
 ### Explore for an analytical pattern
 <p id="explore4ap"></p>
@@ -290,7 +294,7 @@ Runs the meteo text-to-SQL agent and writes the result back onto an analytical p
 
 #### Implementation
 
-The meteo text-to-SQL agent runs text2geo and then text-to-SQL, and writes the SQL onto the graph. Credentials come from the same source as `POST /text2sql4ap`. `metadata.sql_results` is kept. On the default DAIL-SQL path, `sql_pattern`, `input_params`, and `output_params` are null. An invalid graph returns `422`. DMM or database connection failures return `424`.
+The meteo text-to-SQL agent runs text2geo and then text-to-SQL, and writes the SQL onto the graph. Credentials come from the same source as `POST /text2sql4ap`. `metadata.sql_results` is kept. On the default DAIL-SQL path, `sql_pattern`, `input_params`, and `output_params` are null. An unresolved dataset or database node is HTTP 422 `DATASET_NOT_FOUND`. Another failure while loading the graph is HTTP 422 `DATASET_ERROR`. A failure of DMM, MoMa, or the dataset database is HTTP 424 `FAILED_DEPENDENCY`.
 
 ### Text Question Answer Query
 <p id="text-question-answer-query"></p>
