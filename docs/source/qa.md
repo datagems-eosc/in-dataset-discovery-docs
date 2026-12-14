@@ -40,7 +40,7 @@ The service's functionality is validated through API-level integration tests usi
 -   **Test Suite:** The test cases are defined in the Postman collection located at `tests/in-dataset-discovery-api-tests.postman_collection.json` (if available).
 
 -   **Test Cases:** The suite may include the following tests:
-    -   **Health Check:** Verifies that the `/health` endpoint is available and returns a `200 OK` status, indicating the service is healthy.
+    -   **Health Check:** Verifies that `GET /health` returns HTTP 200. `status` is `ok` when the language model answers and `degraded` when it does not.
     -   **Geospatial Query - Valid Request:** Executes a valid geospatial query against `GET /text2geo` and asserts that the response is successful (`200 OK`) and has the correct structure.
     -   **Text-to-SQL Query - Valid Request:** Executes a valid text-to-SQL query against `POST /text2sql` and asserts that the response is successful (`200 OK`) and contains `sql_query` and `sql_results`.
 

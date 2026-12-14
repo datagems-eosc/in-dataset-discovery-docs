@@ -81,7 +81,7 @@ Performs geospatial queries using natural language to find locations, generate O
 
 #### Implementation
 
-`results.points` entries are `{ "lon", "lat" }` strings, and `results.center` is `[lat, lon]`. A question that does not name a place is HTTP 400 `QUESTION_UNANSWERABLE`. If Wikidata, Overpass, or the language-model endpoint cannot be reached, the response is HTTP 503 `UPSTREAM_UNAVAILABLE`. An unexpected failure is HTTP 500 `INTERNAL_ERROR`. When the language-model call fails during place extraction, the log event is `geospatial_place_name_extraction_failed` and the client still receives `QUESTION_UNANSWERABLE`. `GET /explore` and `POST /explore4ap` call this same step before text-to-SQL. Error bodies are described under [Status & Error Codes](./error-codes.md).
+`results.points` entries are `{ "lon", "lat" }` strings, and `results.center` is `[lat, lon]`. A question that does not name a place is HTTP 400 `QUESTION_UNANSWERABLE`. If the language model or a geospatial lookup cannot be reached, or returns a response this service cannot use, the response is HTTP 503 `UPSTREAM_UNAVAILABLE`. The log event for a failed place extraction is `geospatial_place_name_extraction_failed`. An unexpected failure is HTTP 500 `INTERNAL_ERROR`. `GET /explore` and `POST /explore4ap` call this same step before text-to-SQL. Error bodies are described under [Status & Error Codes](./error-codes.md).
 
 ### Text-to-SQL Query
 <p id="text-to-sql-query"></p>
@@ -220,7 +220,7 @@ Runs text2geo and then text-to-SQL for one natural-language question.
 
 The meteo text-to-SQL agent (`meteo_agent`) calls text2geo and then text-to-SQL. It uses the service ERA5-Land connection (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME_ERA5LAND`, `DB_SCHEMA_ERA5LAND`). The caller does not send `db_info`. On the default DAIL-SQL path, `sql_pattern`, `input_params`, and `output_params` are null. `inference_time_s` is total pipeline time minus database time.
 
-A soft failure still returns HTTP `200`. The body has `"status": "error"` when SQL generation fails, or `sql_results.status` of `"error"` when execution fails. The request was accepted, but the SQL step did not succeed. `/explore` logs `meteo_agent_soft_failed`. `/text2sql` logs `text2sql_soft_failed`. A question the dataset cannot answer is HTTP 400 `QUESTION_UNANSWERABLE`. An unexpected exception is HTTP 500 `INTERNAL_ERROR`.
+A soft failure still returns HTTP `200`. The body has `"status": "error"` when SQL generation fails, or `sql_results.status` of `"error"` when execution fails. The request was accepted, but the SQL step did not succeed. `/explore` logs `meteo_agent_soft_failed`. `/text2sql` logs `text2sql_soft_failed`. A question the dataset cannot answer is HTTP 400 `QUESTION_UNANSWERABLE`. A language-model or geospatial-lookup failure is HTTP 503 `UPSTREAM_UNAVAILABLE`. An unexpected exception is HTTP 500 `INTERNAL_ERROR`.
 
 ### Text-to-SQL for an analytical pattern
 <p id="text2sql4ap"></p>
@@ -370,11 +370,25 @@ Summarizes retrieved RAG context into an answer for a question.
 Verifies the operational status of the API.
 
 *   **Endpoint:** `GET /health`
-*   **Description:** Checks the availability of the API service. Returns a `200 OK` if the service is healthy. This endpoint does not require authentication.
-*   **Response Body (Success):**
+*   **Description:** Reports whether the process is serving and whether the configured language model answers. This endpoint does not require authentication. The HTTP status stays `200`, including when the model does not answer, so a model outage does not remove the process from service. `status` is `ok` when the model answers and `degraded` when it does not. `checks.llm` is `ok`, `unavailable`, or `unknown` before the first probe.
+*   **Response Body (model answering):**
 
     ```json
     {
-      "status": "ok"
+      "status": "ok",
+      "checks": {
+        "llm": "ok"
+      }
+    }
+    ```
+
+*   **Response Body (model unavailable):**
+
+    ```json
+    {
+      "status": "degraded",
+      "checks": {
+        "llm": "unavailable"
+      }
     }
     ```
