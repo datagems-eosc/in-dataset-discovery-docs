@@ -40,8 +40,8 @@ For `POST /text2sql`, `GET /explore`, `POST /text2sql4ap`, and `POST /explore4ap
 
 ### Common Issues
 
-1. **Scayle errors**: A `401` is a credential failure. Timeouts, DNS errors, and `5xx` mean the chat API is unreachable. Check `SCAYLE_BASE_URL`.
-2. **Overpass or Wikidata failures**: `GET /text2geo` returns `503` when those services cannot be reached, and `404` when no place is found.
+1. **Scayle errors**: When the language model cannot be reached or returns a response this service cannot use, `/text2geo`, `/text2sql`, `/explore`, `POST /text2sql4ap`, and `POST /explore4ap` return HTTP 503 `UPSTREAM_UNAVAILABLE`. A failed place extraction is logged as `geospatial_place_name_extraction_failed`. `GET /health` stays HTTP 200 and sets `status` to `degraded`.
+2. **Overpass or Wikidata failures**: The same routes return HTTP 503 `UPSTREAM_UNAVAILABLE` when a geospatial lookup cannot be reached or returns a response this service cannot use. A question that does not name a place is HTTP 400 `QUESTION_UNANSWERABLE`.
 3. **Database connection failures**: For `POST /text2sql`, check the request `db_info`. For `GET /explore` and the analytical-pattern endpoints, check `DB_USER`, `DB_PASSWORD`, and, on those endpoints, `contentUrl`. Those connection failures return `424`.
 4. **Authentication Failures**: Verify OIDC provider configuration and token validity.
 5. **Retrieval**: `retrieval_degraded` at startup means text-to-SQL is running without few-shot examples from in-cluster Qdrant.

@@ -2663,6 +2663,7 @@
     },
     "/health": {
       "get": {
+        "description": "Reports process health. HTTP 200. status is degraded, and checks.llm is unavailable, when the configured language model does not answer. This endpoint does not require authentication.",
         "operationId": "health_health_get",
         "responses": {
           "200": {
