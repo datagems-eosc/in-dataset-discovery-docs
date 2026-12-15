@@ -2,6 +2,14 @@
 
 Entries are added here before a version is tagged. The heading stays **Unreleased** until the git tag exists. Published version numbers do not move backwards. The deployed version is the image tag, not the version string in `pyproject.toml`.
 
+## v1.9.0
+
+Protected routes accept a token that carries `dg_user`, `dg_admin`, or `dg_system`. A token whose only realm role is `user` is rejected. `USER_ROLES` is not read.
+
+`POST /text2sql`, `POST /text2sql4ap`, and `POST /explore4ap` require a search grant on the dataset unless the caller is `dg_admin` or `dg_system`. The check runs before the dataset cache is read. A missing grant is HTTP 403 `FORBIDDEN`. `GET /explore` still takes only a question and reads the configured ERA5-Land database. It does not check a dataset search grant.
+
+`POST /text2sql` takes `parameters.dataset_id` and no longer accepts `db_info`. Database name and schema come from a SQL table `contentUrl` (`database.schema.table`). Host, port, username, and password are `DB_HOST`, `DB_PORT`, `DB_USER`, and `DB_PASSWORD`. A missing `contentUrl`, a value that is not those three segments, or SQL tables that do not share one database and schema is HTTP 503 `UPSTREAM_UNAVAILABLE`.
+
 ## Unreleased
 
 ### Language-model failures
@@ -30,7 +38,7 @@ Database credentials still come from `DB_USER` and `DB_PASSWORD`. Only the host,
 
 The development ConfigMap sets `DATAGEMS_BASE_URL`, `OIDC_ISSUER_URL`, and `GATEWAY_API_URL` independently. A production rollout can point MoMa and DMM at another origin without changing the OIDC issuer or the Gateway.
 
-Protected routes accept a caller that has any realm role listed in `USER_ROLES`. The value is comma-separated and is read once at process start. When the variable is unset or blank, the accepted roles remain `user` and `dg_user`. The development ConfigMap `in-dataset-discovery-config` sets `USER_ROLES` to `user,dg_user`, and the development Deployment injects that key. Production manifests are unchanged.
+From v1.9.0, protected routes accept `dg_user`, `dg_admin`, or `dg_system`. `USER_ROLES` is not read.
 
 ### Analytical-pattern explore
 

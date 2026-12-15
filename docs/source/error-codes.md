@@ -32,7 +32,7 @@ A called service that fails produces HTTP 424 `FAILED_DEPENDENCY`. `causes` star
 
 Request-schema validation is HTTP 422 `VALIDATION_ERROR`. Field problems are in `context.errors` as `{ "field", "message" }`. The submitted value is not repeated.
 
-A question that does not name a place, or that the dataset cannot answer, is HTTP 400 `QUESTION_UNANSWERABLE`. A failure of the language model, or of a geospatial lookup that cannot be reached or returns a response this service cannot use, is HTTP 503 `UPSTREAM_UNAVAILABLE`. The message names that dependency, and `context.dependency` is `language-model` or `geospatial-lookup`. A failed place extraction is still logged as `geospatial_place_name_extraction_failed`.
+A question that does not name a place, or that the dataset cannot answer, is HTTP 400 `QUESTION_UNANSWERABLE`. A failure of the language model, or of a geospatial lookup that cannot be reached or returns a response this service cannot use, is HTTP 503 `UPSTREAM_UNAVAILABLE`. The message names that dependency, and `context.dependency` is `language-model` or `geospatial-lookup`. On `POST /text2sql`, a SQL table `contentUrl` that is missing or is not `database.schema.table`, or SQL tables that do not share one database and schema, is the same HTTP 503 code with message "The upstream service is unavailable." A failed place extraction is still logged as `geospatial_place_name_extraction_failed`.
 
 ## Codes
 
@@ -42,7 +42,7 @@ A question that does not name a place, or that the dataset cannot answer, is HTT
 | `VALIDATION_ERROR` | 400 or 422 | user | The request is not valid. HTTP 422 is a schema failure and lists fields in `context.errors`. HTTP 400 is a check after parsing, and `message` states the problem. | Correct the request and send it again. |
 | `BAD_REQUEST` | 400 | user | HTTP 400 whose detail cannot be shown. | Correct the request. The log for `correlationId` has the detail. |
 | `UNAUTHENTICATED` | 401 | user | The bearer token is missing or was rejected. | Send a token issued for this service. |
-| `FORBIDDEN` | 403 | user | The token has none of the realm roles in `USER_ROLES`. When that setting is unset, the accepted roles are `user` and `dg_user`. | Call with an account that holds one of those roles. |
+| `FORBIDDEN` | 403 | user | The token has none of `dg_user`, `dg_admin`, and `dg_system`, or the caller has no search grant on the dataset. `dg_admin` and `dg_system` skip the grant check. `GET /explore` checks the role only. | Call with a token that holds one of those roles, and a search grant on the dataset when the route requires one. |
 | `NOT_FOUND` | 404 | user | No route matches the path. | Use a path from the API reference. |
 | `METHOD_NOT_ALLOWED` | 405 | user | The method is not accepted on this path. | Use the method documented for the route. |
 | `PAYLOAD_TOO_LARGE` | 413 | user | The body exceeds the server limit. | Send a smaller body. |
@@ -52,7 +52,7 @@ A question that does not name a place, or that the dataset cannot answer, is HTT
 | `UPSTREAM_ERROR` | — | system | Placed on a `causes` entry when the called service did not return an error object. The HTTP status of this response is 424. | Report `correlationId`. |
 | `INTERNAL_ERROR` | 500 | system | An unexpected failure, including an exception that escaped a route. | Report `correlationId`. |
 | `BAD_GATEWAY` | 502 | system | A called service returned a response this service cannot use. | Report `correlationId`. |
-| `UPSTREAM_UNAVAILABLE` | 503 | user | Wikidata, Overpass, or the language model could not be reached, or returned a response this service cannot use. `message` names that dependency, and `context.dependency` is `language-model` or `geospatial-lookup`. A question the dataset cannot answer stays `QUESTION_UNANSWERABLE`. | Retry later. Read `message`. |
+| `UPSTREAM_UNAVAILABLE` | 503 | user | Wikidata, Overpass, or the language model could not be reached, or returned a response this service cannot use. `message` names that dependency, and `context.dependency` is `language-model` or `geospatial-lookup`. On `POST /text2sql`, an unusable SQL table `contentUrl` uses the same code and the message "The upstream service is unavailable." A question the dataset cannot answer stays `QUESTION_UNANSWERABLE`. | Retry later. Read `message`. |
 | `SERVICE_UNAVAILABLE` | 503 | system | HTTP 503 raised outside the query path above. | Report `correlationId`. |
 | `GATEWAY_TIMEOUT` | 504 | system | A called service did not answer in time. | Retry later, and report `correlationId` if it persists. |
 | `HTTP_ERROR` | other 4XX | user | A client status that has no dedicated code. | Use the HTTP status and `message`. |
