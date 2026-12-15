@@ -16,6 +16,7 @@ nav:
       - Automations: automations.md
       - Deployment: deployment.md
       - Configuration: configuration.md
+      - Release notes: release-notes.md
       - Logging & Accounting: logging.md
       - Maintenance: maintenance.md
   - Developer Guides:
