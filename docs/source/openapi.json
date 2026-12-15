@@ -1601,19 +1601,13 @@
       "SQLQueryParameters": {
         "additionalProperties": true,
         "example": {
-          "db_database": "database_name",
-          "db_host": "the_db_host_ip",
-          "db_pass": "db_password",
-          "db_port": 5432,
-          "db_schema": "database_schema",
-          "db_username": "db_username"
+          "dataset_id": "8f1e3238-7a21-42e9-89ce-63e74a981af7"
         },
         "properties": {
-          "db_info": {
-            "additionalProperties": true,
-            "description": "Database connection information.",
-            "title": "Db Info",
-            "type": "object"
+          "dataset_id": {
+            "description": "Dataset whose SQL tables are queried.",
+            "title": "Dataset Id",
+            "type": "string"
           },
           "results": {
             "anyOf": [
@@ -1628,7 +1622,7 @@
           }
         },
         "required": [
-          "db_info"
+          "dataset_id"
         ],
         "title": "SQLQueryParameters",
         "type": "object"
@@ -1935,14 +1929,7 @@
             "$ref": "#/components/schemas/SQLQueryParameters",
             "description": "The parameters for the SQL query, including results.",
             "example": {
-              "db_info": {
-                "db_database": "database_name",
-                "db_host": "the_db_host_ip",
-                "db_pass": "db_password",
-                "db_port": 5432,
-                "db_schema": "database_schema",
-                "db_username": "db_username"
-              },
+              "dataset_id": "8f1e3238-7a21-42e9-89ce-63e74a981af7",
               "results": {
                 "points": [
                   [

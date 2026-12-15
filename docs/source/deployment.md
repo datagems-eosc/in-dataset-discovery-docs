@@ -47,10 +47,10 @@ The service is configured entirely through environment variables. This allows fo
 | OPENAI_MODEL_NAME | OpenAI model name when that provider is selected. | gpt-4o |
 | TEXT2SQL_FRAMEWORK | `dail` (default) or `opensearch`. | dail |
 | TEXT2SQL_LEGACY | `true` keeps the single-shot SQL pattern path. | false |
-| DB_HOST | PostgreSQL host for `GET /explore`. | the_db_host |
-| DB_PORT | PostgreSQL port for `GET /explore`. | 5432 |
-| DB_USER | PostgreSQL user for `GET /explore` and the analytical-pattern endpoints. | db_user |
-| DB_PASSWORD | PostgreSQL password for `GET /explore` and the analytical-pattern endpoints. | db_password |
+| DB_HOST | PostgreSQL host for `POST /text2sql` and `GET /explore`. | the_db_host |
+| DB_PORT | PostgreSQL port for `POST /text2sql` and `GET /explore`. | 5432 |
+| DB_USER | PostgreSQL user for `POST /text2sql`, `GET /explore`, and the analytical-pattern endpoints. | db_user |
+| DB_PASSWORD | PostgreSQL password for `POST /text2sql`, `GET /explore`, and the analytical-pattern endpoints. | db_password |
 | DB_NAME_ERA5LAND | Database name for `GET /explore`. | era5land |
 | DB_SCHEMA_ERA5LAND | Schema for `GET /explore`. | public |
 | RETRIEVAL_ENABLED | Enable Qdrant few-shot retrieval for `era5land`. | false |
@@ -79,10 +79,10 @@ The service requires several external systems and resources to be available at r
 - **Description:** An OpenID Connect compliant identity provider (e.g., Keycloak) is necessary for authenticating users by validating their JWTs (for protected endpoints).
 - **Requirement:** The `OIDC_ISSUER_URL` and `OIDC_AUDIENCE` must be correctly configured to point to the identity provider.
 
-**DataGEMS Gateway (Optional):**
-- **Description:** The service may communicate with the DataGEMS Gateway API to fetch dataset-level permissions for users.
-- **Requirement:** The `GATEWAY_API_URL` must be configured if gateway integration is needed.
+**DataGEMS Gateway:**
+- **Description:** `POST /text2sql`, `POST /text2sql4ap`, and `POST /explore4ap` read the caller's dataset search grants from the Gateway, unless the token carries `dg_admin` or `dg_system`.
+- **Requirement:** `GATEWAY_API_URL`.
 
 **PostgreSQL:**
-- **Description:** `POST /text2sql` connects with the request `db_info`. `GET /explore` uses the ERA5-Land env vars. `POST /text2sql4ap` and `POST /explore4ap` use `contentUrl` plus `DB_USER` / `DB_PASSWORD`.
+- **Description:** `POST /text2sql` uses `DB_HOST`, `DB_PORT`, `DB_USER`, and `DB_PASSWORD`. Database name and schema come from the dataset table `contentUrl`. `GET /explore` uses the ERA5-Land env vars. `POST /text2sql4ap` and `POST /explore4ap` use the connection-node `contentUrl` plus `DB_USER` / `DB_PASSWORD`.
 - **Requirement:** Network access to those databases. The service uses `psycopg2`.

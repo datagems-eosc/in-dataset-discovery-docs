@@ -88,18 +88,10 @@ Performs geospatial queries using natural language to find locations, generate O
 Converts natural language questions into SQL queries and executes them against a specified database.
 
 *   **Endpoint:** `POST /text2sql`
-*   **Description:** Takes a natural language question and database connection information, generates a SQL query using LLM capabilities, and executes it to return results.
+*   **Description:** Takes a natural language question and a dataset id, generates a SQL query, and executes it.
     The parameters are:
-    - `db_info`: The database connection information.
-    - `results`: The results containing points for SQL query.
-    The `results` parameter is optional. If not provided, the SQL query will be generated without parameters.
-    - The `db_info` parameter is required. The `db_info` parameter is a dictionary with the following keys:
-      - `db_host`: The database host.
-      - `db_username`: The database username.
-      - `db_pass`: The database password.
-      - `db_database`: The database name.
-      - `db_schema`: The database schema.
-      - `db_port`: The database port.
+    - `dataset_id` (required): The dataset whose SQL tables are queried.
+    - `results` (optional): Points passed into the generated SQL. If omitted, the query is generated without those parameters.
 
 *   **Request Body with parameters:**
 
@@ -107,16 +99,9 @@ Converts natural language questions into SQL queries and executes them against a
     {
       "question": "What are the average mean temperatures in the coordinates (lon, lat) in year 2020?",
       "parameters": {
+        "dataset_id": "8f1e3238-7a21-42e9-89ce-63e74a981af7",
         "results": {
           "points": [[8.4, 47.4], [8.5, 47.4]]
-        },
-        "db_info": {
-          "db_host": "the_db_host_ip",
-          "db_username": "db_username",
-          "db_pass": "db_password",
-          "db_database": "database_name",
-          "db_schema": "database_schema",
-          "db_port": 5432
         }
       }
     }
@@ -145,14 +130,7 @@ Converts natural language questions into SQL queries and executes them against a
     {
       "question": "What are the average mean temperatures at lat 47.4, lon 8.4 in year 2020?",
       "parameters": {
-        "db_info": {
-          "db_host": "the_db_host_ip",
-          "db_username": "db_username",
-          "db_pass": "db_password",
-          "db_database": "database_name",
-          "db_schema": "database_schema",
-          "db_port": 5432
-        }
+        "dataset_id": "8f1e3238-7a21-42e9-89ce-63e74a981af7"
       }
     }
     ```
@@ -183,6 +161,8 @@ Converts natural language questions into SQL queries and executes them against a
     ```
 
 #### Implementation
+
+The caller does not send a host or a password. The service loads the dataset from DMM. Each SQL table `contentUrl` has the form `database.schema.table`. Host, port, username, and password are `DB_HOST`, `DB_PORT`, `DB_USER`, and `DB_PASSWORD`. A missing `contentUrl`, a value that is not those three segments, or SQL tables that do not share one database and schema is HTTP 503 `UPSTREAM_UNAVAILABLE` with message "The upstream service is unavailable." A caller who is not `dg_admin` or `dg_system` must hold a search grant on `dataset_id`. Without that grant the response is HTTP 403 `FORBIDDEN`. The check runs before the dataset cache is read.
 
 The response keys above are unchanged. The default generator is DAIL-SQL (`TEXT2SQL_FRAMEWORK=dail`), one candidate at temperature 0. On that path the body matches the "without parameters" example: `sql_pattern`, `input_params`, and `output_params` are null even when `results.points` was sent. Clients use `sql_query`. `model_name` is the configured model (`LLM_PROVIDER`, default `scayle`, model `SCAYLE_MODEL_NAME`).
 
@@ -218,7 +198,7 @@ Runs text2geo and then text-to-SQL for one natural-language question.
 
 #### Implementation
 
-The meteo text-to-SQL agent (`meteo_agent`) calls text2geo and then text-to-SQL. It uses the service ERA5-Land connection (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME_ERA5LAND`, `DB_SCHEMA_ERA5LAND`). The caller does not send `db_info`. On the default DAIL-SQL path, `sql_pattern`, `input_params`, and `output_params` are null. `inference_time_s` is total pipeline time minus database time.
+The meteo text-to-SQL agent (`meteo_agent`) calls text2geo and then text-to-SQL. It uses the service ERA5-Land connection (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME_ERA5LAND`, `DB_SCHEMA_ERA5LAND`). The caller does not send a dataset id, and this route does not check a dataset search grant. On the default DAIL-SQL path, `sql_pattern`, `input_params`, and `output_params` are null. `inference_time_s` is total pipeline time minus database time.
 
 A soft failure still returns HTTP `200`. The body has `"status": "error"` when SQL generation fails, or `sql_results.status` of `"error"` when execution fails. The request was accepted, but the SQL step did not succeed. `/explore` logs `meteo_agent_soft_failed`. `/text2sql` logs `text2sql_soft_failed`. A question the dataset cannot answer is HTTP 400 `QUESTION_UNANSWERABLE`. A language-model or geospatial-lookup failure is HTTP 503 `UPSTREAM_UNAVAILABLE`. An unexpected exception is HTTP 500 `INTERNAL_ERROR`.
 
@@ -261,7 +241,7 @@ The graph must include a natural language operator (`NLQ_Operator`), a relationa
 
 #### Implementation
 
-The question is read from the natural language operator. Host, port, and database name come from the database connection node's `contentUrl`. Username and password are the service `DB_USER` and `DB_PASSWORD` (schema `public`). Generation is the same text-to-SQL path as `POST /text2sql`, with no caller-supplied points. On the default DAIL-SQL path, `sql_pattern`, `input_params`, and `output_params` are null. Prepared SQL is written onto the SQL operator, and dataset-table nodes are added for referenced tables. An unresolved dataset or database node is HTTP 422 `DATASET_NOT_FOUND`. Another failure while loading the graph is HTTP 422 `DATASET_ERROR`. A failure of DMM, MoMa, or the dataset database is HTTP 424 `FAILED_DEPENDENCY`.
+The dataset id is the upstream dataset of the relational-database node. A caller who is not `dg_admin` or `dg_system` must hold a search grant on that dataset. Without that grant the response is HTTP 403 `FORBIDDEN`. The check runs before the dataset cache is read. The question is read from the natural language operator. Host, port, and database name come from the database connection node's `contentUrl`. Username and password are the service `DB_USER` and `DB_PASSWORD` (schema `public`). Generation is the same text-to-SQL path as `POST /text2sql`, with no caller-supplied points. On the default DAIL-SQL path, `sql_pattern`, `input_params`, and `output_params` are null. Prepared SQL is written onto the SQL operator, and dataset-table nodes are added for referenced tables. An unresolved dataset or database node is HTTP 422 `DATASET_NOT_FOUND`. Another failure while loading the graph is HTTP 422 `DATASET_ERROR`. A failure of DMM, MoMa, or the dataset database is HTTP 424 `FAILED_DEPENDENCY`.
 
 ### Explore for an analytical pattern
 <p id="explore4ap"></p>
@@ -294,7 +274,7 @@ Runs the meteo text-to-SQL agent and writes the result back onto an analytical p
 
 #### Implementation
 
-The meteo text-to-SQL agent runs text2geo and then text-to-SQL, and writes the SQL onto the graph. Credentials come from the same source as `POST /text2sql4ap`. `metadata.sql_results` is kept. On the default DAIL-SQL path, `sql_pattern`, `input_params`, and `output_params` are null. An unresolved dataset or database node is HTTP 422 `DATASET_NOT_FOUND`. Another failure while loading the graph is HTTP 422 `DATASET_ERROR`. A failure of DMM, MoMa, or the dataset database is HTTP 424 `FAILED_DEPENDENCY`.
+The dataset search grant is the same check as `POST /text2sql4ap`. The meteo text-to-SQL agent runs text2geo and then text-to-SQL, and writes the SQL onto the graph. Credentials come from the same source as `POST /text2sql4ap`. `metadata.sql_results` is kept. On the default DAIL-SQL path, `sql_pattern`, `input_params`, and `output_params` are null. An unresolved dataset or database node is HTTP 422 `DATASET_NOT_FOUND`. Another failure while loading the graph is HTTP 422 `DATASET_ERROR`. A failure of DMM, MoMa, or the dataset database is HTTP 424 `FAILED_DEPENDENCY`.
 
 ### Text Question Answer Query
 <p id="text-question-answer-query"></p>

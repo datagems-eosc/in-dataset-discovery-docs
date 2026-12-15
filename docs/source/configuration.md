@@ -35,7 +35,8 @@ OPENAI_MODEL_NAME="gpt-4o"
 TEXT2SQL_FRAMEWORK="dail"
 TEXT2SQL_LEGACY="false"
 
-# ERA5-Land database used by GET /explore
+# PostgreSQL. GET /explore also uses DB_NAME_ERA5LAND and DB_SCHEMA_ERA5LAND.
+# POST /text2sql uses DB_HOST, DB_PORT, DB_USER, and DB_PASSWORD.
 DB_HOST="the_db_host"
 DB_PORT="5432"
 DB_USER="db_user"
@@ -81,10 +82,10 @@ The following table lists all available configuration variables:
 | LANGCHAIN_API_KEY | The API key for accessing LangChain services, e.g., LangSmith (optional). | ls-... |
 | TEXT2SQL_FRAMEWORK | SQL generator. Default `dail`. `opensearch` selects the OpenSearch-SQL graph. | dail |
 | TEXT2SQL_LEGACY | `true` keeps the single-shot SQL pattern path. `TEXT2SQL_PIPELINE=false` does the same. | false |
-| DB_HOST | PostgreSQL host for `GET /explore`. | the_db_host |
-| DB_PORT | PostgreSQL port for `GET /explore`. | 5432 |
-| DB_USER | PostgreSQL user for `GET /explore` and the analytical-pattern endpoints. | db_user |
-| DB_PASSWORD | PostgreSQL password for `GET /explore` and the analytical-pattern endpoints. | db_password |
+| DB_HOST | PostgreSQL host for `POST /text2sql` and `GET /explore`. | the_db_host |
+| DB_PORT | PostgreSQL port for `POST /text2sql` and `GET /explore`. | 5432 |
+| DB_USER | PostgreSQL user for `POST /text2sql`, `GET /explore`, and the analytical-pattern endpoints. | db_user |
+| DB_PASSWORD | PostgreSQL password for `POST /text2sql`, `GET /explore`, and the analytical-pattern endpoints. | db_password |
 | DB_NAME_ERA5LAND | Database name for `GET /explore`. | era5land |
 | DB_SCHEMA_ERA5LAND | Schema for `GET /explore`. | public |
 | RETRIEVAL_ENABLED | Attach Qdrant few-shot text for `era5land` when retrieval returns text. Default off. | false |
@@ -99,8 +100,8 @@ Certain configuration variables contain sensitive information and must be handle
 
 * **SCAYLE_PASSWORD**: Password for the default Scayle LLM.
 * **OPENAI_API_KEY**: API key used when `LLM_PROVIDER=openai`.
-* **DB_PASSWORD**: Password for `GET /explore` and the analytical-pattern endpoints.
+* **DB_PASSWORD**: Password for `POST /text2sql`, `GET /explore`, and the analytical-pattern endpoints.
 * **LANGCHAIN_API_KEY**: Contains the API key for LangChain services (if used).
 * **IdpClientSecret**: The client secret used for communication with the identity provider.
 
-`POST /text2sql` takes database credentials in the request and does not store them. `GET /explore` and `POST /text2sql4ap` / `POST /explore4ap` use the service `DB_USER` and `DB_PASSWORD`.
+`POST /text2sql` does not take database credentials in the request. It uses `DB_HOST`, `DB_PORT`, `DB_USER`, and `DB_PASSWORD`. `GET /explore` and `POST /text2sql4ap` / `POST /explore4ap` use the service `DB_USER` and `DB_PASSWORD`.

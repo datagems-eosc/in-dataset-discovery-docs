@@ -33,7 +33,7 @@ Monitor application logs for:
 
 For `POST /text2sql`, `GET /explore`, `POST /text2sql4ap`, and `POST /explore4ap`:
 - Monitor database connection performance
-- `POST /text2sql` uses credentials from the request. `GET /explore` and the analytical-pattern endpoints use `DB_USER` and `DB_PASSWORD`.
+- `POST /text2sql` uses `DB_HOST`, `DB_PORT`, `DB_USER`, and `DB_PASSWORD`. `GET /explore` and the analytical-pattern endpoints use `DB_USER` and `DB_PASSWORD`.
 - Watch for `retrieval_degraded` when `RETRIEVAL_ENABLED` is on and the Qdrant collections are missing.
 
 ## Troubleshooting
@@ -42,8 +42,8 @@ For `POST /text2sql`, `GET /explore`, `POST /text2sql4ap`, and `POST /explore4ap
 
 1. **Scayle errors**: When the language model cannot be reached or returns a response this service cannot use, `/text2geo`, `/text2sql`, `/explore`, `POST /text2sql4ap`, and `POST /explore4ap` return HTTP 503 `UPSTREAM_UNAVAILABLE`. A failed place extraction is logged as `geospatial_place_name_extraction_failed`. `GET /health` stays HTTP 200 and sets `status` to `degraded`.
 2. **Overpass or Wikidata failures**: The same routes return HTTP 503 `UPSTREAM_UNAVAILABLE` when a geospatial lookup cannot be reached or returns a response this service cannot use. A question that does not name a place is HTTP 400 `QUESTION_UNANSWERABLE`.
-3. **Database connection failures**: For `POST /text2sql`, check the request `db_info`. For `GET /explore` and the analytical-pattern endpoints, check `DB_USER`, `DB_PASSWORD`, and, on those endpoints, `contentUrl`. Those connection failures return `424`.
-4. **Authentication Failures**: Verify OIDC provider configuration and token validity.
+3. **Database connection failures**: For `POST /text2sql`, check `DB_HOST`, `DB_PORT`, `DB_USER`, and `DB_PASSWORD`, and the dataset table `contentUrl`. A `contentUrl` this service cannot read is HTTP 503 `UPSTREAM_UNAVAILABLE`. For `GET /explore` and the analytical-pattern endpoints, check `DB_USER`, `DB_PASSWORD`, and, on those endpoints, the connection-node `contentUrl`. A failure to open the dataset database returns `424`.
+4. **Authentication and authorization**: A missing or rejected bearer token is HTTP 401. A token without `dg_user`, `dg_admin`, or `dg_system`, or a caller without a search grant on the dataset, is HTTP 403. `GET /explore` checks the role only.
 5. **Retrieval**: `retrieval_degraded` at startup means text-to-SQL is running without few-shot examples from in-cluster Qdrant.
 
 ### Performance Optimization

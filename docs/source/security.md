@@ -8,17 +8,17 @@ The service validates incoming JWTs against the OIDC provider's public keys. The
 
 ## Authorization
 
-Authorization is role-based. The service checks for specific roles within the validated JWT's claims.
+Authorization uses the realm roles in the validated token (`realm_access.roles`). A protected route accepts `dg_user`, `dg_admin`, or `dg_system`. A token whose only realm role is `user` is rejected. `USER_ROLES` is not read.
 
-- **Required Roles:** All operational endpoints except `/health` require authentication. That includes `GET /text2geo`, `POST /text2sql`, `GET /explore`, `POST /text2sql4ap`, `POST /explore4ap`, and `/textQuestionAnswer`.
+Protected routes include `GET /text2geo`, `POST /text2sql`, `GET /explore`, `POST /text2sql4ap`, `POST /explore4ap`, and `/textQuestionAnswer`. `/health` stays open. A caller without one of those roles receives HTTP 403 `FORBIDDEN`.
 
-If a user attempts to access an endpoint without the required role, the API will respond with a `403 Forbidden` error.
+## Dataset search grants
 
-## Dataset-Level Permissions
+`POST /text2sql`, `POST /text2sql4ap`, and `POST /explore4ap` also require a search grant on the dataset, read from the DataGEMS Gateway. `dg_admin` and `dg_system` skip that check. Any other caller receives HTTP 403 `FORBIDDEN` when the dataset id is not among those grants. The check runs before the dataset cache is read.
 
-In addition to role-based access, the service can enforce dataset-level permissions when integrated with the DataGEMS Gateway.
+`GET /explore` does not take a dataset id. It checks the realm role and then reads the configured ERA5-Land database. It does not check a dataset search grant.
 
-- **Database Access:**
-    - `POST /text2sql` uses the database connection in the request. The caller supplies host, port, database, schema, username, and password. The service does not store those credentials.
+- **Database access:**
+    - `POST /text2sql` takes `parameters.dataset_id`. Database name and schema come from a SQL table `contentUrl` (`database.schema.table`). Host, port, username, and password are `DB_HOST`, `DB_PORT`, `DB_USER`, and `DB_PASSWORD`.
     - `GET /explore` uses the service ERA5-Land settings (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME_ERA5LAND`, `DB_SCHEMA_ERA5LAND`).
-    - `POST /text2sql4ap` and `POST /explore4ap` take an analytical pattern graph. Host, port, and database name come from the connection node's `contentUrl`, and the service authenticates with `DB_USER` and `DB_PASSWORD`.
+    - `POST /text2sql4ap` and `POST /explore4ap` take an analytical pattern graph. Host, port, and database name come from the connection node's `contentUrl`, and the service authenticates with `DB_USER` and `DB_PASSWORD`. The schema is `public`.

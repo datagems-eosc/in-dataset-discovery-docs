@@ -16,7 +16,7 @@ The service uses the Overpass API to retrieve geospatial data from OpenStreetMap
 
 Generated SQL is executed on PostgreSQL through `psycopg2`.
 
-- **`POST /text2sql`:** Host, port, database, schema, username, and password come from `parameters.db_info` on each request.
+- **`POST /text2sql`:** The request carries `parameters.dataset_id`. Database name and schema come from a SQL table `contentUrl` (`database.schema.table`). Host, port, username, and password are `DB_HOST`, `DB_PORT`, `DB_USER`, and `DB_PASSWORD`.
 - **`GET /explore`:** Uses the service ERA5-Land settings: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME_ERA5LAND`, and `DB_SCHEMA_ERA5LAND`.
 - **`POST /text2sql4ap` and `POST /explore4ap`:** These take an analytical pattern graph. Host, port, and database name come from the connection node's `contentUrl`. Username and password are `DB_USER` and `DB_PASSWORD`. The schema is `public`.
 
